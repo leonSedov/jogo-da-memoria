@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jogo da Memória - Kayo Melo Advogados</title>
+    
+    <style>
+        :root {
+            --primary-color: #0b1a30; /* Azul escuro advocacia */
+            --accent-color: #c5a059;  /* Dourado elegante */
+            --bg-color: #f4f6f9;
+            --card-back: #112542;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: var(--primary-color);
+        }
+
+        header {
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--primary-color);
+        }
+
+        header h2 {
+            font-size: 1.3rem;
+            color: var(--accent-color);
+            font-weight: 400;
+            margin-top: 5px;
+        }
+
+        .score-board {
+            margin-top: 10px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            background: white;
+            padding: 8px 20px;
+            border-radius: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            display: inline-block;
+        }
+
+        /* Tabuleiro do Jogo */
+        .game-container {
+            display: grid;
+            grid-template-columns: repeat(6, 120px);
+            gap: 15px;
+            padding: 20px;
+            margin-bottom: 40px;
+            perspective: 1000px; /* Efeito 3D nas cartas */
+        }
+
+        /* Responsividade para telas menores */
+        @media (max-width: 800px) {
+            .game-container {
+                grid-template-columns: repeat(4, 110px);
+            }
+        }
+        @media (max-width: 500px) {
+            .game-container {
+                grid-template-columns: repeat(3, 90px);
+            }
+        }
+
+        /* Estilo das Cartas */
+        .card {
+            width: 100%;
+            height: 150px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.5s;
+            cursor: pointer;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+
+        @media (max-width: 500px) {
+            .card { height: 120px; }
+        }
+
+        .card:active {
+            transform: scale(0.95);
+            transition: transform 0.1s;
+        }
+
+        /* Quando a carta vira */
+        .card.flipped {
+            transform: rotateY(180deg);
+        }
+
+        /* Quando o par é encontrado (Animação de acerto) */
+        .card.matched {
+            transform: rotateY(180deg) scale(1.05);
+            animation: pulse 0.5s alternate 2;
+            box-shadow: 0 0 15px rgba(197, 160, 89, 0.6);
+        }
+
+        .card-front, .card-back {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            backface-visibility: hidden;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        /* Verso da carta (Escondido) */
+        .card-back {
+            background-color: var(--card-back);
+            border: 3px solid var(--accent-color);
+            color: var(--accent-color);
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        /* Frente da carta (Foto) */
+        .card-front {
+            background-color: #fff;
+            transform: rotateY(180deg);
+            border: 3px solid var(--accent-color);
+        }
+
+        .card-front img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover; /* Garante que a foto preencha o espaço sem distorcer */
+        }
+
+        /* Animação de Acerto */
+        @keyframes pulse {
+            0% { transform: rotateY(180deg) scale(1); }
+            100% { transform: rotateY(180deg) scale(1.1); border-color: #27ae60; }
+        }
+
+        /* Janela Pop-up (Modal) dos Recados */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(11, 26, 48, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+            z-index: 10;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 450px;
+            width: 90%;
+            text-align: center;
+            border-top: 8px solid var(--accent-color);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            transform: translateY(-50px);
+            transition: transform 0.3s ease;
+        }
+
+        .modal-overlay.active .modal-content {
+            transform: translateY(0);
+        }
+
+        .modal-content h3 {
+            font-size: 1.8rem;
+            color: var(--primary-color);
+            margin-bottom: 5px;
+        }
+
+        .modal-content .role {
+            font-size: 0.9rem;
+            color: var(--accent-color);
+            text-transform: uppercase;
+            font-weight: bold;
+            margin-bottom: 20px;
+            letter-spacing: 1px;
+        }
+
+        .modal-content p:not(.role) {
+            font-size: 1.1rem;
+            line-height: 1.5;
+            color: #444;
+            margin-bottom: 25px;
+            font-style: italic;
+        }
+
+        .modal-content button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1rem;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-weight: bold;
+        }
+
+        .modal-content button:hover {
+            background-color: var(--accent-color);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Jogo da Memória</h1>
+        <h2>Jogo da memoria kayo melo advogados</h2>
+        <div class="score-board">
+            Acertos: <span id="matches">0</span>/9
+        </div>
+    </header>
+
+    <main class="game-container" id="game-board">
+        </main>
+
+    <div class="modal-overlay" id="modal">
+        <div class="modal-content">
+            <h3 id="modal-name">Nome do Profissional</h3>
+            <p id="modal-role" class="role">Cargo</p>
+            <p id="modal-message">Recado engraçado aqui...</p>
+            <button onclick="closeModal()">Continuar Jogando</button>
+        </div>
+    </div>
+
+    <script>
+        // Banco de dados dos funcionários
+        const employees = [
+            {
+                id: 1,
+                name: "Matheus Zuza",
+                role: "Advogado Associado",
+                msg: "Especialista em cuidar de velhinhas quando querem se aposentar (e ainda ganha galinha de presente).",
+                img: "fotos/matheus.png" 
+            },
+            {
+                id: 2,
+                name: "Israel Morais",
+                role: "Advogado Associado",
+                msg: "Parabéns, você achou um dos primeiros nerds de Ceará-Mirim!",
+                img: "fotos/israel.jpeg"
+            },
+            {
+                id: 3,
+                name: "Maria Ruthillena",
+                role: "Advogada Associada",
+                msg: "A pessoa com a rota acadêmica mais curva que existe: começou fazendo jogos digitais e depois foi pra Direito Civil.",
+                img: "fotos/ruth.jpeg"
+            },
+            {
+                id: 4,
+                name: "Luiz Henrique Amorim",
+                role: "Advogado Associado",
+                msg: "Nosso advogado ambulante. Ficou doente? Conte com o plano de saúde. O plano não deu a grana? Conte com Luiz!",
+                img: "fotos/luiz henrique.png"
+            },
+            {
+                id: 5,
+                name: "Ana Clara Rêgo",
+                role: "Advogada Associada",
+                msg: "Acima dela, só Kaka!",
+                img: "fotos/ana.jpeg"
+            },
+            {
+                id: 6,
+                name: "Deyse Barbosa",
+                role: "Estagiária Jurídica",
+                msg: "Estagiária ;-; ",
+                img: "fotos/deyse.jpeg"
+            },
+            {
+                id: 7,
+                name: "Inês Maria",
+                role: "Gerente",
+                msg: "Nossa gerente casca grossa 🫡 (Tô falando isso porque tenho medo de ela me demitir).",
+                img: "fotos/ines.jpeg"
+            },
+            {
+                id: 8,
+                name: "Jessislyne Silva",
+                role: "Colaboradora",
+                msg: "Os budistas fizeram curso com ela pra aprender a ter paciência.",
+                img: "fotos/jessy.jpeg"
+            },
+            {
+                id: 9,
+                name: "Kayo Melo",
+                role: "Advogado Gestor / Fundador",
+                msg: " mano kaka.",
+                img: "fotos/kayo.jpeg"
+            }
+        ];
+
+        let cardsChosen = [];
+        let cardsChosenId = [];
+        let cardsWon = 0;
+        let lockBoard = false;
+
+        const gameBoard = document.getElementById('game-board');
+        const matchesDisplay = document.getElementById('matches');
+        const modal = document.getElementById('modal');
+
+        // Cria o baralho duplicado e embaralha
+        function createGameBoard() {
+            // Duplica o array para fazer os pares
+            const gameGrid = [...employees, ...employees];
+            // Embaralha aleatoriamente
+            gameGrid.sort(() => 0.5 - Math.random());
+
+            gameGrid.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.classList.add('card');
+                card.setAttribute('data-id', index);
+                card.setAttribute('data-name', item.name);
+
+                card.innerHTML = `
+                    <div class="card-front">
+                        <img src="${item.img}" alt="${item.name}">
+                    </div>
+                    <div class="card-back">KM</div>
+                `;
+                
+                card.addEventListener('click', flipCard);
+                gameBoard.appendChild(card);
+            });
+        }
+
+        // Lógica para virar a carta
+        function flipCard() {
+            if (lockBoard) return;
+            
+            const cardId = this.getAttribute('data-id');
+            
+            // Impede clicar na mesma carta já virada nesta rodada
+            if (cardsChosenId.includes(cardId) || this.classList.contains('matched')) return;
+
+            this.classList.add('flipped');
+            cardsChosen.push(this);
+            cardsChosenId.push(cardId);
+
+            if (cardsChosen.length === 2) {
+                lockBoard = true;
+                setTimeout(checkForMatch, 400);
+            }
+        }
+
+        // Verifica se os pares são iguais
+        function checkForMatch() {
+            const cardOne = cardsChosen[0];
+            const cardTwo = cardsChosen[1];
+            
+            const nameOne = cardOne.getAttribute('data-name');
+            const nameTwo = cardTwo.getAttribute('data-name');
+
+            if (nameOne === nameTwo) {
+                // Encontrou um par!
+                cardOne.classList.add('matched');
+                cardTwo.classList.add('matched');
+                
+                cardsWon++;
+                matchesDisplay.textContent = cardsWon;
+
+                // Procura os dados da pessoa para exibir no modal personalizado
+                const personData = employees.find(p => p.name === nameOne);
+                
+                // Pequeno delay para a animação do card rodar antes do Pop-up aparecer
+                setTimeout(() => {
+                    showModal(personData);
+                }, 600);
+
+            } else {
+                // Se errar, vira de volta
+                setTimeout(() => {
+                    cardOne.classList.remove('flipped');
+                    cardTwo.classList.remove('flipped');
+                    resetTurn();
+                }, 1000);
+                return;
+            }
+            
+            resetTurn();
+        }
+
+        function resetTurn() {
+            cardsChosen = [];
+            cardsChosenId = [];
+            lockBoard = false;
+        }
+
+        // Controladores do Pop-up (Modal)
+        function showModal(person) {
+            document.getElementById('modal-name').textContent = person.name;
+            document.getElementById('modal-role').textContent = person.role;
+            document.getElementById('modal-message').textContent = person.msg;
+            modal.classList.add('active');
+        }
+
+        function closeModal() {
+            modal.classList.remove('active');
+            
+            // Se acertou todos os 9 pares
+            if (cardsWon === 9) {
+                setTimeout(() => {
+                    alert("Parabéns! Você fechou o Jogo da Memória Kayo Melo Advogados! 🎉");
+                }, 300);
+            }
+        }
+
+        // Inicializa o jogo ao carregar a página
+        createGameBoard();
+    </script>
+</body>
+</html>
